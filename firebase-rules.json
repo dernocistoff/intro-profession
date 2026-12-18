@@ -1,0 +1,40 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "allowed": { ".read": false, ".write": false },
+
+    "bank": {
+      ".read": "auth != null && root.child('allowed').child(auth.token.email.replace('@zachet.local','')).val() === true && (!root.child('strikes').child(auth.uid).exists() || root.child('strikes').child(auth.uid).val() < 5)",
+      ".write": false
+    },
+
+    "sessions": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && root.child('allowed').child(auth.token.email.replace('@zachet.local','')).val() === true"
+      }
+    },
+
+    "strikes": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && newData.isNumber() && newData.val() === (data.exists() ? data.val() + 1 : 1)"
+      }
+    },
+
+    "logins": {
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && root.child('allowed').child(auth.token.email.replace('@zachet.local','')).val() === true"
+      }
+    },
+
+    "progress": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && root.child('allowed').child(auth.token.email.replace('@zachet.local','')).val() === true"
+      }
+    }
+  }
+}
