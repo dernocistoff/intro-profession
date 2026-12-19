@@ -15,38 +15,45 @@ const TYPE_LABEL = q => ({
   text: () => "Впишите ответ", list: () => "Перечислите письменно", match: () => "Соедините пары (схема)", essay: () => "Развёрнутый ответ"
 }[q.type])();
 
+const LOGO = `<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="var(--blue)"/><path d="M9.5 16.5l4.5 4.5 8.5-9.5" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const TRI = `<svg class="tri" viewBox="0 0 20 18" aria-hidden="true"><path d="M10 1.5L19 17H1z" fill="var(--amber-mark)" stroke="#16212b" stroke-width="1.3" stroke-linejoin="round"/><path d="M10 7v5M10 14.2v.3" stroke="#16212b" stroke-width="1.7" stroke-linecap="round"/></svg>`;
+const ICON = {
+  random: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h3.5c2.6 0 3.7 2 5.2 5s2.6 5 5.3 5H21M3 17h3.5c1.3 0 2.2-.5 3-1.4M21 7h-4c-1.3 0-2.2.5-3 1.4M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>`,
+  exam: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.5 13l2.5 2.5 4.5-5"/></svg>`,
+  mistakes: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4.5v4h4"/><path d="M12 8v4.5l2.5 1.5"/></svg>`
+};
 function shell(inner, withBar = true) {
   root.innerHTML = `
   <header class="top"><div class="wrap row">
-    <a class="brand" href="#" id="home-link">${esc(SITE_TITLE)}</a>
+    <a class="brand" href="#" id="home-link">${LOGO}<span>${esc(SITE_TITLE)}</span></a>
     ${withBar && S.user ? `<div class="who"><span class="login">${esc(S.user.login)}</span><button class="link" id="logout">Выйти</button></div>` : ""}
   </div></header>
   <main class="wrap">${inner}</main>`;
   const lo = root.querySelector("#logout");
   if (lo) lo.onclick = async () => { await store.logout(); S.user = null; S.run = null; renderLogin(); };
   const hl = root.querySelector("#home-link");
-  if (hl) hl.onclick = e => { e.preventDefault(); if (S.user && S.bank) { if (S.run && !confirm("Выйти из теста? Прогресс по ответам сохранён.")) return; S.run = null; renderHome(); } };
+  if (hl) hl.onclick = e => { e.preventDefault(); if (S.user && S.bank) { if (S.run && !confirm("Выйти из теста? Ответы уже сохранены.")) return; S.run = null; renderHome(); } };
   window.scrollTo(0, 0);
 }
 
 // ================= ВХОД =================
 function renderLogin(msg = "", kind = "err") {
   if (store.isDemo && !store.demoAllowed) {
-    shell(`<section class="card narrow"><h1>Сайт не настроен</h1><p>Администратор ещё не подключил базу данных. Попробуйте позже.</p></section>`, false);
+    shell(`<section class="login-card"><h1>Сайт ещё не настроен</h1><p class="muted">Администратор не подключил базу данных. Загляните позже.</p></section>`, false);
     return;
   }
   shell(`
-  <section class="card narrow">
+  <section class="login-card">
     <h1>Подготовка к зачёту</h1>
-    <p class="muted">Дисциплина «Введение в профессию». Доступ только по личному логину и паролю.</p>
-    ${store.isDemo ? `<p class="note">Демо-режим (только на этом компьютере): логин <b>demo</b>, пароль <b>demo</b>.</p>` : ""}
+    <p class="lead">Введение в профессию. Вход по личному логину и паролю.</p>
+    ${store.isDemo ? `<p class="note">Демо-режим, только на этом компьютере. Логин <b>demo</b>, пароль <b>demo</b>.</p>` : ""}
     ${msg ? `<p class="msg ${kind}" role="alert">${esc(msg)}</p>` : ""}
     <form id="lf" autocomplete="on">
-      <label>Логин<input id="lg" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+      <label>Логин<input id="lg" type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
       <label>Пароль<input id="pw" name="password" type="password" autocomplete="current-password" required></label>
       <button class="btn primary wide" id="lb" type="submit">Войти</button>
     </form>
-    <p class="small muted">Логин и пароль личные. Передавать их другим нельзя: при входе с другого устройства предыдущий сеанс закрывается, а повторные нарушения блокируют доступ.</p>
+    <p class="small muted" style="margin:16px 0 0">Логин и пароль личные. Если войти с другого устройства, прежний сеанс закроется. Повторные нарушения блокируют доступ.</p>
   </section>`, false);
   const f = root.querySelector("#lf");
   f.onsubmit = async e => {
@@ -84,34 +91,39 @@ function renderHome() {
   const mastered = all.filter(q => S.progress[q.id] && S.progress[q.id].s >= 1).length;
   const seen = all.filter(q => S.progress[q.id]).length;
   const wrong = all.filter(q => S.progress[q.id] && S.progress[q.id].s < 1);
+  const P = pct(mastered, total);
   shell(`
-  <section class="card stats">
-    <div><div class="big">${pct(mastered, total)}%</div><div class="muted small">освоено (${mastered} из ${total})</div></div>
-    <div class="bar lg"><i style="width:${pct(mastered, total)}%"></i></div>
-    <div class="muted small">Пройдено вопросов: ${seen} из ${total}. «Освоено» — вопрос, на который вы последний раз ответили верно.</div>
+  <section class="sign" aria-label="Прогресс">
+    <div class="big">${P}<small>%</small></div>
+    <div class="sign-info">
+      <div><b>Освоено ${mastered} из ${total} вопросов</b></div>
+      <div class="sbar"><i style="width:${P}%"></i></div>
+      <div class="dim">Освоен тот вопрос, на который вы последний раз ответили верно. Вы отвечали на ${seen}.</div>
+    </div>
   </section>
 
   <section class="modes">
-    <button class="mode" data-mode="random"><b>Случайный тест</b><span>${RANDOM_QUESTIONS} вопросов из всех тем, ответ виден сразу</span></button>
-    <button class="mode" data-mode="exam"><b>Пробный зачёт</b><span>${EXAM_QUESTIONS} вопросов, результат в конце, порог ${PASS_PERCENT}%</span></button>
-    <button class="mode" data-mode="mistakes" ${wrong.length ? "" : "disabled"}><b>Работа над ошибками</b><span>${wrong.length ? `${wrong.length} ${plural(wrong.length, ["вопрос", "вопроса", "вопросов"])} для повторения` : "пока нет ошибок"}</span></button>
+    <button class="mode" data-mode="random">${ICON.random}<b>Случайный тест</b><span>${RANDOM_QUESTIONS} вопросов из всех тем, ответ виден сразу</span></button>
+    <button class="mode" data-mode="exam">${ICON.exam}<b>Пробный зачёт</b><span>${EXAM_QUESTIONS} вопросов, итог в конце, порог ${PASS_PERCENT}%</span></button>
+    <button class="mode" data-mode="mistakes" ${wrong.length ? "" : "disabled"}>${ICON.mistakes}<b>Работа над ошибками</b><span>${wrong.length ? `${wrong.length} ${plural(wrong.length, ["вопрос", "вопроса", "вопросов"])} на повторение` : "ошибок пока нет"}</span></button>
   </section>
 
-  <section class="card">
-    <div class="row between"><h2>Темы зачёта</h2><input id="ts" class="search" type="search" placeholder="Поиск по темам" aria-label="Поиск по темам"></div>
-    <div id="tl"></div>
-    <p class="small muted">Значок ⚠ — формулировки этой темы могут отличаться от вашего конспекта: сверяйте с лекцией.</p>
-  </section>
-  <p class="center"><button class="link small" id="reset">Сбросить мой прогресс</button></p>`);
+  <div class="sec-head"><h2>Темы зачёта</h2><input id="ts" class="search" type="search" placeholder="Найти тему" aria-label="Найти тему"></div>
+  <div class="topics" id="tl"></div>
+  <p class="small muted legend">${TRI} Формулировки этой темы могут отличаться от вашего конспекта. Сверьтесь с лекцией.</p>
+  <p class="center" style="margin-top:22px"><button class="link small" id="reset">Сбросить мой прогресс</button></p>`);
   const draw = q => {
     const list = S.bank.topics.filter(t => !q || `${t.n} ${t.title}`.toLowerCase().includes(q.toLowerCase()));
     root.querySelector("#tl").innerHTML = list.map(t => {
+      const qs = S.bank.questions.filter(x => x.topic === t.n);
       const st = topicStats(t.n);
-      return `<button class="topic" data-t="${t.n}"><span class="num">${t.n}</span>
-        <span class="tt">${esc(t.title)}${t.check ? ' <span class="warn" title="Сверьте с конспектом">⚠</span>' : ""}
-          <span class="bar sm"><i style="width:${pct(st.done, st.total)}%"></i></span></span>
-        <span class="cnt">${st.done}/${st.total}</span></button>`;
-    }).join("") || `<p class="muted">Ничего не найдено.</p>`;
+      const mk = st.done === st.total && st.total ? "d" : st.seen ? "p" : "";
+      return `<button class="topic" data-t="${t.n}">
+        <span class="mk ${mk}" aria-hidden="true"></span>
+        <span class="tt"><span class="tn">${t.n}.</span>${esc(t.title)}${t.check ? `<span title="Сверьте с конспектом">${TRI}</span>` : ""}</span>
+        <span class="cnt">${st.done} из ${st.total}</span>
+        <span class="dots" aria-hidden="true">${qs.map(x => { const r = S.progress[x.id]; return `<i class="${r ? (r.s >= 1 ? "on" : "seen") : ""}"></i>`; }).join("")}</span></button>`;
+    }).join("") || `<p class="muted" style="padding:16px">Такой темы нет. Измените запрос.</p>`;
   };
   draw("");
   root.querySelector("#ts").oninput = e => draw(e.target.value.trim());
@@ -147,11 +159,15 @@ function renderQuestion() {
   const R = S.run, q = R.qs[R.i], last = R.i === R.qs.length - 1;
   const ui = makeUI(q);
   const tp = topicOf(q.topic);
+  const ticks = R.qs.map((_, k) => {
+    const r = R.results[k];
+    return `<i class="${k === R.i ? "cur" : r ? (R.feedback ? r.res.status : "done") : ""}"></i>`;
+  }).join("");
   shell(`
-  <div class="row between qtop"><span class="muted small">${esc(R.title)}</span><span class="small"><b>${R.i + 1}</b> / ${R.qs.length}</span></div>
-  <div class="bar"><i style="width:${pct(R.i, R.qs.length)}%"></i></div>
+  <div class="qtop"><span>${esc(R.title)}</span><span>Вопрос <b>${R.i + 1}</b> из ${R.qs.length}</span></div>
+  <div class="ticks" aria-hidden="true">${ticks}</div>
   <section class="card q">
-    <div class="meta">Тема ${q.topic} · ${TYPE_LABEL(q)}${tp && tp.check ? ' · <span class="warn">⚠ сверьте с конспектом</span>' : ""}</div>
+    <div class="meta chips"><span class="chip">Тема ${q.topic}</span><span class="chip">${TYPE_LABEL(q)}</span>${tp && tp.check ? `<span class="chip warnc">${TRI}Сверьте с конспектом</span>` : ""}</div>
     <h2 class="qt">${esc(q.q)}</h2>
     <div id="ans">${ui.html}</div>
     <p class="msg err" id="warn" hidden></p>
@@ -159,13 +175,13 @@ function renderQuestion() {
     <div class="actions">
       <button class="btn primary" id="check">Ответить</button>
       <button class="btn ghost" id="skip">Не знаю</button>
-      <button class="btn primary" id="next" hidden>${last ? "Завершить" : "Далее →"}</button>
+      <button class="btn primary" id="next" hidden>${last ? "Завершить" : "Дальше"}</button>
     </div>
   </section>`);
   ui.bind(root.querySelector("#ans"), () => root.querySelector("#check").click());
   const warn = root.querySelector("#warn");
   const done = forced => {
-    if (!forced && ui.empty()) { warn.hidden = false; warn.textContent = "Сначала введите или выберите ответ — или нажмите «Не знаю»."; return; }
+    if (!forced && ui.empty()) { warn.hidden = false; warn.textContent = "Выберите или введите ответ. Если не знаете, нажмите «Не знаю»."; return; }
     warn.hidden = true;
     const ans = ui.get();
     const res = grade(q, ans);
@@ -173,6 +189,7 @@ function renderQuestion() {
     R.results.push(rec);
     store.saveResult(S.progress, q.id, res.score);
     ui.lock(res);
+    const cur = root.querySelector(".ticks i.cur"); if (cur) cur.className = R.feedback ? res.status : "done";
     root.querySelector("#check").hidden = true; root.querySelector("#skip").hidden = true;
     const next = root.querySelector("#next"); next.hidden = false;
     next.onclick = () => { if (last) renderResults(); else { R.i++; renderQuestion(); } };
@@ -181,7 +198,7 @@ function renderQuestion() {
       bindFeedback(rec);
       next.focus();
     } else {
-      root.querySelector("#fb").innerHTML = `<p class="msg info">Ответ принят. Результат будет в конце теста.</p>`;
+      root.querySelector("#fb").innerHTML = `<p class="msg info" style="margin-top:16px">Ответ принят. Результат будет в конце теста.</p>`;
       next.focus();
     }
   };
@@ -210,8 +227,9 @@ function makeUI(q) {
   if (q.type === "essay") return uiArea(q, 9, "Опишите действия по порядку. Проверка ищет в тексте ключевые действия, поэтому пишите по существу.");
   if (q.type === "match") return uiMatch(q);
 }
-function choiceHTML(items, multi) {
-  return `<div class="opts">${items.map(o => `<label class="opt" data-i="${o.i}"><input type="${multi ? "checkbox" : "radio"}" name="a" value="${o.i}"><span class="mark"></span><span class="txt">${esc(o.t)}</span></label>`).join("")}</div>`;
+const LETTERS = ["А", "Б", "В", "Г", "Д", "Е", "Ж", "З"];
+function choiceHTML(items, multi, two = false) {
+  return `<div class="opts${two ? " two" : ""}">${items.map((o, k) => `<label class="opt" data-i="${o.i}"><input type="${multi ? "checkbox" : "radio"}" name="a" value="${o.i}"><span class="mark">${multi || two ? "" : LETTERS[k] || ""}</span><span class="txt">${esc(o.t)}</span></label>`).join("")}</div>`;
 }
 function choiceCtl(box, multi, correctSet, texts) {
   const inputs = [...box.querySelectorAll("input")];
@@ -243,7 +261,7 @@ function uiTF(q) {
   const lab = q.labels || ["Верно", "Неверно"];
   let c;
   return {
-    html: choiceHTML([{ i: "1", t: lab[0] }, { i: "0", t: lab[1] }], false),
+    html: choiceHTML([{ i: "1", t: lab[0] }, { i: "0", t: lab[1] }], false, true),
     bind(box) { c = choiceCtl(box, false, new Set([q.answer ? "1" : "0"])); },
     empty: () => !c.sel().length,
     get: () => (c.sel().length ? c.sel()[0] === "1" : null),
@@ -344,7 +362,7 @@ function correctHTML(q) {
     case "essay": return esc(q.model);
   }
 }
-const BANNER = { ok: ["Верно!", "ok"], half: ["Частично верно", "half"], bad: ["Неверно", "bad"] };
+const BANNER = { ok: ["Верно", "ok"], half: ["Частично верно", "half"], bad: ["Неверно", "bad"] };
 function feedbackHTML(q, res, ansText) {
   const [title, cls] = BANNER[res.status];
   let extra = "";
@@ -380,24 +398,30 @@ function renderResults() {
   const p = pct(sum, n);
   const cnt = k => R.results.filter(r => r.res.status === k).length;
   const bad = R.results.filter(r => r.res.status !== "ok");
-  const exam = R.mode === "exam";
+  const exam = R.mode === "exam", pass = p >= PASS_PERCENT;
   shell(`
-  <section class="card center">
-    <h1>${esc(R.title)}: итог</h1>
-    <div class="big ${p >= PASS_PERCENT ? "okc" : "badc"}">${p}%</div>
-    ${exam ? `<p class="verdict ${p >= PASS_PERCENT ? "okc" : "badc"}">${p >= PASS_PERCENT ? "Зачтено" : "Не зачтено"} <span class="muted small">(порог ${PASS_PERCENT}%)</span></p>` : ""}
-    <p class="muted">Верно: <b>${cnt("ok")}</b> · Частично: <b>${cnt("half")}</b> · Неверно: <b>${cnt("bad")}</b> · Всего: ${n}</p>
-    <div class="actions center-a">
-      <button class="btn primary" id="again">Пройти ещё раз</button>
-      <button class="btn" id="hm">На главную</button>
+  <section class="card result">
+    <div class="res-num ${pass ? "okc" : "badc"}">${p}%</div>
+    <div>
+      <h1 style="margin-bottom:.2em">${esc(R.title)}</h1>
+      ${exam ? `<div class="stamp ${pass ? "okc" : "badc"}">${pass ? "Зачтено" : "Не зачтено"}</div><p class="small muted" style="margin:0 0 6px">Порог: ${PASS_PERCENT}%</p>` : ""}
+      <div class="stat3">
+        <span><i style="background:var(--green)"></i>Верно: <b>${cnt("ok")}</b></span>
+        <span><i style="background:var(--amber-mark)"></i>Частично: <b>${cnt("half")}</b></span>
+        <span><i style="background:var(--red)"></i>Неверно: <b>${cnt("bad")}</b></span>
+      </div>
+      <div class="actions">
+        <button class="btn primary" id="again">Пройти ещё раз</button>
+        <button class="btn" id="hm">На главную</button>
+      </div>
     </div>
   </section>
   ${bad.length ? `<section class="card"><h2>Разбор ошибок</h2>${bad.map(r => `
-    <article class="rv"><div class="meta">Тема ${r.q.topic} · ${TYPE_LABEL(r.q)} · <span class="${r.res.status === "half" ? "halfc" : "badc"}">${r.res.status === "half" ? "частично" : "неверно"}</span></div>
+    <article class="rv"><div class="chips meta"><span class="chip">Тема ${r.q.topic}</span><span class="chip">${TYPE_LABEL(r.q)}</span><span class="chip ${r.res.status === "half" ? "warnc" : ""}">${r.res.status === "half" ? "Частично" : "Неверно"}</span></div>
       <div class="qt sm">${esc(r.q.q)}</div>
       <div class="your"><b>Ваш ответ:</b> ${esc(r.ansText)}</div>
       <div class="corr"><b>${r.q.type === "essay" ? "Образец" : "Правильно"}:</b><div>${correctHTML(r.q)}</div></div>
-      ${r.q.why ? `<div class="why"><b>Пояснение:</b> ${esc(r.q.why)}</div>` : ""}</article>`).join("")}</section>` : `<p class="center">Ошибок нет, отличный результат!</p>`}`);
+      ${r.q.why ? `<div class="why"><b>Пояснение:</b> ${esc(r.q.why)}</div>` : ""}</article>`).join("")}</section>` : `<p class="center muted">Ошибок нет.</p>`}`);
   root.querySelector("#again").onclick = () => begin(R.mode, R.topic);
   root.querySelector("#hm").onclick = () => { S.run = null; renderHome(); };
 }
